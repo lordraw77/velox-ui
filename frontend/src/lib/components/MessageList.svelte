@@ -159,6 +159,53 @@
     scrollTop = viewport.scrollTop;
   }
 
+  /** Ticks shown on the rail at once; a long conversation shows a window around the reader. */
+  const RAIL_TICKS = 9;
+  /** Slack, in pixels, so a question already at the top edge counts as "here", not "next". */
+  const EDGE = 8;
+
+  /** Index into `questions` of the last question at or above the top of the view. */
+  let currentQuestion = $derived.by(() => {
+    void revision;
+    let found = 0;
+    for (let number = 0; number < questions.length; number++) {
+      if (list.offsetOf(questions[number]!.index) <= scrollTop + EDGE) found = number;
+      else break;
+    }
+    return found;
+  });
+
+  let railTicks = $derived.by(() => {
+    const total = questions.length;
+    const size = Math.min(RAIL_TICKS, total);
+    const from = Math.max(0, Math.min(currentQuestion - Math.floor(size / 2), total - size));
+    return questions.slice(from, from + size).map((question, offset) => ({ question, number: from + offset }));
+  });
+
+  function stepQuestion(direction: -1 | 1): void {
+    if (questions.length === 0) return;
+    let target: number;
+    if (direction < 0) {
+      // Back to the start of the current question first, then to the one before it.
+      const here = list.offsetOf(questions[currentQuestion]!.index);
+      target = here < scrollTop - EDGE ? currentQuestion : Math.max(0, currentQuestion - 1);
+    } else {
+      target = Math.min(questions.length - 1, currentQuestion + 1);
+      if (currentQuestion === questions.length - 1) {
+        scrollToBottom();
+        return;
+      }
+    }
+    jumpTo(questions[target]!.index);
+  }
+
+  function scrollToBottom(): void {
+    if (!viewport) return;
+    anchored = true;
+    viewport.scrollTop = list.bottomScrollTop(viewport.clientHeight);
+    scrollTop = viewport.scrollTop;
+  }
+
   function onScroll(): void {
     if (!viewport) return;
     scrollTop = viewport.scrollTop;
@@ -237,6 +284,7 @@
     {/if}
   </div>
 {/if}
+<div class="stage">
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="viewport" bind:this={viewport}
   onscroll={onScroll}
@@ -256,7 +304,133 @@
   </div>
 </div>
 
+{#if questions.length > 1}
+  <nav class="rail" aria-label={app.t("chat.index")} data-testid="question-rail">
+    <button class="rail-btn" type="button" onclick={() => stepQuestion(-1)}
+      aria-label={app.t("chat.prevQuestion")} title={app.t("chat.prevQuestion")}>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+    <div class="ticks">
+      {#each railTicks as tick (tick.question.id)}
+        <button class="tick" class:active={tick.number === currentQuestion} type="button"
+          onclick={() => jumpTo(tick.question.index)}
+          aria-label={tick.question.label} aria-current={tick.number === currentQuestion}
+          title={tick.question.label}><span></span></button>
+      {/each}
+    </div>
+    <button class="rail-btn" type="button" onclick={() => stepQuestion(1)}
+      aria-label={app.t("chat.nextQuestion")} title={app.t("chat.nextQuestion")}>
+      <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+    </button>
+  </nav>
+{/if}
+
+{#if !anchored}
+  <button class="to-bottom" type="button" onclick={scrollToBottom}
+    aria-label={app.t("chat.scrollBottom")} title={app.t("chat.scrollBottom")} data-testid="scroll-bottom">
+    <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
+  </button>
+{/if}
+</div>
+
 <style>
+  .stage {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .rail {
+    position: absolute;
+    right: 0.5rem;
+    top: 50%;
+    transform: translateY(-50%);
+    z-index: 4;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.15rem;
+    padding: 0.25rem 0.1rem;
+    border-radius: 999px;
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    opacity: 0.55;
+    transition: opacity 0.15s;
+  }
+
+  .rail:hover,
+  .rail:focus-within {
+    opacity: 1;
+  }
+
+  .rail-btn,
+  .tick {
+    display: grid;
+    place-items: center;
+    border: 0;
+    background: none;
+    color: var(--text-faint);
+    cursor: pointer;
+    padding: 0;
+  }
+
+  .rail-btn {
+    width: 1.5rem;
+    height: 1.5rem;
+  }
+
+  .rail-btn:hover {
+    color: var(--text);
+  }
+
+  .ticks {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .tick {
+    width: 1.5rem;
+    height: 0.9rem;
+  }
+
+  .tick span {
+    display: block;
+    width: 0.75rem;
+    height: 2px;
+    border-radius: 1px;
+    background: currentColor;
+  }
+
+  .tick.active {
+    color: var(--text);
+  }
+
+  .tick.active span {
+    width: 1rem;
+    height: 3px;
+  }
+
+  .to-bottom {
+    position: absolute;
+    left: 50%;
+    bottom: 0.75rem;
+    transform: translateX(-50%);
+    z-index: 4;
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 50%;
+    border: 1px solid var(--border);
+    background: var(--bg-raised);
+    color: var(--text);
+    cursor: pointer;
+    box-shadow: 0 2px 10px rgb(0 0 0 / 0.25);
+  }
+
   .older {
     display: flex;
     justify-content: center;

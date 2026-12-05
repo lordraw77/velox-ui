@@ -6,6 +6,14 @@ aspirational.
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-05
+
+### Added
+
+- A question rail on the right of the conversation: previous/next arrows with one tick
+  per question of yours, the current one highlighted, each tick a jump to that question.
+- A round scroll-to-latest button, shown whenever the view is not at the bottom.
+
 ## [0.8.1] - 2026-11-11
 
 ### Fixed
