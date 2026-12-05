@@ -30,6 +30,7 @@
   "chat.placeholderNoModel": "Configure a model to start",
   "chat.empty": "No messages yet. Ask something.",
   "chat.index": "Questions",
+  "chat.actions": "Actions",
   "chat.prevQuestion": "Previous question",
   "chat.nextQuestion": "Next question",
   "chat.scrollBottom": "Scroll to latest",

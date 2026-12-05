@@ -6,6 +6,17 @@ aspirational.
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-05
+
+### Fixed
+
+- The sidebar was unusable on phones and tablets: the rename/move/archive/delete buttons
+  only appeared on hover, which touch screens do not have. Each row now has a single
+  always-reachable "⋯" button opening a labelled actions menu (conversations and
+  folders alike).
+- Conversation and folder titles wrap to two lines before being cut, instead of
+  truncating after a few characters.
+
 ## [0.9.0] - 2026-12-05
 
 ### Added

@@ -329,7 +329,45 @@
     void app.patchChat(id, { archived: false });
   }
 
+  /**
+   * One shared actions menu, opened by the "⋯" on a row. It replaces the row of
+   * hover-only buttons, which a touch screen can never show and which, on desktop,
+   * ate the width the title needed. Fixed-positioned from the button's rect so the
+   * scrolling list cannot clip it.
+   */
+  interface MenuState {
+    kind: "chat" | "folder";
+    id: string;
+    x: number;
+    y: number;
+  }
+  let menu = $state<MenuState | null>(null);
+  const MENU_WIDTH = 224;
+
+  function openMenu(kind: "chat" | "folder", id: string, event: MouseEvent): void {
+    event.stopPropagation();
+    if (menu?.id === id) {
+      menu = null;
+      return;
+    }
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const asideLeft = (event.currentTarget as HTMLElement).closest("aside")?.getBoundingClientRect().left ?? 0;
+    const x = Math.max(4, Math.min(rect.right - MENU_WIDTH, window.innerWidth - MENU_WIDTH - 4));
+    // Flip above the button when there is no room below (rows near the screen bottom).
+    const below = rect.bottom + 4;
+    const y = below + 200 > window.innerHeight ? Math.max(4, rect.top - 4 - 200) : below;
+    menu = { kind, id, x: x - asideLeft, y };
+  }
+
+  function closeMenu(): void {
+    menu = null;
+  }
+
+  let menuChat = $derived(menu?.kind === "chat" ? app.chats.find((chat) => chat.id === menu!.id) : undefined);
+  let menuFolder = $derived(menu?.kind === "folder" ? app.folders.find((folder) => folder.id === menu!.id) : undefined);
+
   function onListScroll(event: Event): void {
+    menu = null;
     const element = event.currentTarget as HTMLElement;
     const remaining = element.scrollHeight - element.scrollTop - element.clientHeight;
     if (remaining < 200 && app.chatsCursor && !app.chatsLoading) void app.loadChats(false);
@@ -398,16 +436,6 @@
           <button class="title" onclick={() => onselect(chat.id)} title={chat.title} type="button">
             {chat.title}
           </button>
-          <button
-            class="btn btn-ghost btn-icon action"
-            onclick={(event) => startRename(chat.id, chat.title, event)}
-            title={app.t("chat.rename")}
-            aria-label={app.t("chat.rename")}
-            type="button"
-            data-testid="rename-chat"
-          >
-            ✎
-          </button>
         {/if}
         {#if movingId === chat.id}
           <select
@@ -423,48 +451,20 @@
               <option value={choice.id}>{choice.label}</option>
             {/each}
           </select>
-        {:else if app.folders.length > 0}
+        {:else if renamingId !== chat.id}
           <button
-            class="btn btn-ghost btn-icon action"
-            onclick={(event) => { event.stopPropagation(); movingId = chat.id; }}
-            title={app.t("folder.moveChat")}
-            aria-label={app.t("folder.moveChat")}
+            class="btn btn-ghost btn-icon more"
+            class:open={menu?.id === chat.id}
+            onclick={(event) => openMenu("chat", chat.id, event)}
+            aria-label={app.t("chat.actions")}
+            aria-haspopup="menu"
+            aria-expanded={menu?.id === chat.id}
             type="button"
-            data-testid="move-chat"
+            data-testid="chat-menu"
           >
-            📁
+            ⋯
           </button>
         {/if}
-        {#if app.chatsArchived}
-          <button
-            class="btn btn-ghost btn-icon action"
-            onclick={(event) => unarchive(chat.id, event)}
-            title={app.t("chat.unarchive")}
-            aria-label={app.t("chat.unarchive")}
-            type="button"
-          >
-            ⤴
-          </button>
-        {:else}
-          <button
-            class="btn btn-ghost btn-icon action"
-            onclick={(event) => archive(chat.id, event)}
-            title={app.t("chat.archive")}
-            aria-label={app.t("chat.archive")}
-            type="button"
-          >
-            ⤓
-          </button>
-        {/if}
-        <button
-          class="btn btn-ghost btn-icon action"
-          onclick={(event) => remove(chat.id, event)}
-          title={app.t("chat.delete")}
-          aria-label={app.t("chat.delete")}
-          type="button"
-        >
-          ×
-        </button>
       </div>
 {/snippet}
 
@@ -505,9 +505,18 @@
         <span class="count">{chats.length}</span>
       </button>
       {#if !filtering}
-        <button class="btn btn-ghost btn-icon action" onclick={() => newSubfolder(folder.id)} title={app.t("folder.addSub")} aria-label={app.t("folder.addSub")} type="button">+</button>
-        <button class="btn btn-ghost btn-icon action" onclick={() => renameFolder(folder)} title={app.t("folder.rename")} aria-label={app.t("folder.rename")} type="button">✎</button>
-        <button class="btn btn-ghost btn-icon action" onclick={() => removeFolder(folder)} title={app.t("folder.delete")} aria-label={app.t("folder.delete")} type="button" data-testid="delete-folder">×</button>
+        <button
+          class="btn btn-ghost btn-icon more"
+          class:open={menu?.id === folder.id}
+          onclick={(event) => openMenu("folder", folder.id, event)}
+          aria-label={app.t("chat.actions")}
+          aria-haspopup="menu"
+          aria-expanded={menu?.id === folder.id}
+          type="button"
+          data-testid="folder-menu"
+        >
+          ⋯
+        </button>
       {/if}
     </div>
     {#if open}
@@ -527,6 +536,15 @@
 <!-- `inert` only when the drawer is closed *and* we are actually in drawer mode:
      off-canvas content must not be focusable, but the permanent desktop sidebar
      is never inert. The caller decides, since it owns the media query. -->
+<svelte:window
+  onclick={(event) => {
+    if (menu && !(event.target as Element).closest?.(".actions, .more")) menu = null;
+  }}
+  onkeydown={(event) => {
+    if (event.key === "Escape") menu = null;
+  }}
+/>
+
 <aside inert={inert}>
   <div class="head">
     <button class="btn btn-primary new" onclick={() => onselect(null)} type="button">
@@ -619,6 +637,29 @@
       <p class="hint empty"><span class="spinner"></span></p>
     {/if}
   </nav>
+
+  {#if menu && (menuChat || menuFolder)}
+    <div class="actions" role="menu" style:left="{menu.x}px" style:top="{menu.y}px" style:width="{MENU_WIDTH}px">
+      {#if menuChat}
+        {@const chat = menuChat}
+        <button role="menuitem" type="button" onclick={(event) => { closeMenu(); startRename(chat.id, chat.title, event); }} data-testid="rename-chat">✎ {app.t("chat.rename")}</button>
+        {#if app.folders.length > 0}
+          <button role="menuitem" type="button" onclick={(event) => { event.stopPropagation(); closeMenu(); movingId = chat.id; }} data-testid="move-chat">📁 {app.t("folder.moveChat")}</button>
+        {/if}
+        {#if app.chatsArchived}
+          <button role="menuitem" type="button" onclick={(event) => { closeMenu(); unarchive(chat.id, event); }}>⤴ {app.t("chat.unarchive")}</button>
+        {:else}
+          <button role="menuitem" type="button" onclick={(event) => { closeMenu(); archive(chat.id, event); }}>⤓ {app.t("chat.archive")}</button>
+        {/if}
+        <button role="menuitem" type="button" class="danger" onclick={(event) => { closeMenu(); void remove(chat.id, event); }}>× {app.t("chat.delete")}</button>
+      {:else if menuFolder}
+        {@const folder = menuFolder}
+        <button role="menuitem" type="button" onclick={() => { closeMenu(); void newSubfolder(folder.id); }}>+ {app.t("folder.addSub")}</button>
+        <button role="menuitem" type="button" onclick={() => { closeMenu(); void renameFolder(folder); }}>✎ {app.t("folder.rename")}</button>
+        <button role="menuitem" type="button" class="danger" onclick={() => { closeMenu(); void removeFolder(folder); }} data-testid="delete-folder">× {app.t("folder.delete")}</button>
+      {/if}
+    </div>
+  {/if}
 
   <button
     class="btn btn-ghost navtoggle"
@@ -835,9 +876,15 @@
     padding: 0.45rem 0.5rem;
     overflow: hidden;
     font-size: 0.86rem;
+    line-height: 1.3;
     text-align: left;
-    text-overflow: ellipsis;
-    white-space: nowrap;
+    /* Two lines before the ellipsis: a one-line cut leaves "chef ori tr…". */
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow-wrap: anywhere;
+    white-space: normal;
   }
 
   .rename {
@@ -860,21 +907,62 @@
     color: var(--text);
   }
 
-  .action {
+  /* One "⋯" per row instead of four buttons: always reachable by touch, and the
+     title keeps the width. Quiet until the row is hovered, always shown on touch. */
+  .more {
     flex: none;
-    font-size: 1rem;
+    font-size: 1.1rem;
+    line-height: 1;
     color: var(--text-faint);
+    min-width: 2rem;
+    min-height: 2rem;
   }
 
-  /* Out of the layout until the row is hovered or focused, so the title gets the
-     width instead of a row of invisible buttons squeezing it to "boardg…". */
-  .row .action {
-    display: none;
+  .more.open,
+  .more:hover {
+    color: var(--text);
   }
 
-  .row:hover .action,
-  .row:focus-within .action {
-    display: inline-flex;
+  @media (hover: hover) {
+    .row .more:not(.open) {
+      opacity: 0.35;
+    }
+
+    .row:hover .more,
+    .row:focus-within .more {
+      opacity: 1;
+    }
+  }
+
+  .actions {
+    position: fixed;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    padding: 0.25rem;
+    background: var(--bg-raised);
+    border: 1px solid var(--border);
+    border-radius: 0.5rem;
+    box-shadow: 0 6px 24px rgb(0 0 0 / 0.3);
+  }
+
+  .actions button {
+    padding: 0.6rem 0.7rem;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text);
+    font-size: 0.9rem;
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .actions button:hover {
+    background: var(--bg-hover);
+  }
+
+  .actions .danger {
+    color: var(--danger);
   }
 
   .foot {

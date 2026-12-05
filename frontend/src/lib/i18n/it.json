@@ -29,6 +29,7 @@
   "chat.placeholderNoModel": "Configura un modello per iniziare",
   "chat.empty": "Ancora nessun messaggio. Chiedi qualcosa.",
   "chat.index": "Domande",
+  "chat.actions": "Azioni",
   "chat.prevQuestion": "Domanda precedente",
   "chat.nextQuestion": "Domanda successiva",
   "chat.scrollBottom": "Vai all'ultimo messaggio",
