@@ -373,7 +373,7 @@ class PreparedTurn:
         round_text_parts: list[str],
         reasoning_parts: list[str],
         writer: StreamWriter,
-    ) -> list[str]:
+    ) -> list[bytes]:
         """Apply one splitter event to the round state and return the frames to send."""
         if isinstance(piece, Answer):
             round_text_parts.append(piece.text)

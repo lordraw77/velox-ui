@@ -174,14 +174,17 @@ class ChatRepository:
         self, *, user_id: str, archived: bool, folder_id: str | None, tag_id: str | None
     ) -> Select[Any]:
         """Build the base listing query, matching ``ix_chat_list`` column for column."""
-        stmt: Select[Any] = (
+        # `cast`: SQLAlchemy infers a column-specific tuple type here, and its exact
+        # spelling differs between releases; callers only need "some Select".
+        stmt = cast(
+            "Select[Any]",
             select(*_SUMMARY_COLUMNS)
             .where(
                 Chat.user_id == user_id,
                 Chat.archived == archived,
                 Chat.deleted_at.is_(None),
             )
-            .order_by(Chat.pinned.desc(), Chat.updated_at.desc(), Chat.id.desc())
+            .order_by(Chat.pinned.desc(), Chat.updated_at.desc(), Chat.id.desc()),
         )
         if folder_id is not None:
             stmt = stmt.where(Chat.folder_id == folder_id)

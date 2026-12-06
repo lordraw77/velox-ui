@@ -6,6 +6,14 @@ aspirational.
 
 ## [Unreleased]
 
+## [0.9.2] - 2026-12-06
+
+### Fixed
+
+- CI's `mypy` step failed: `ChatService._route_split` was annotated as returning
+  `list[str]` while it returns SSE frames (`bytes`), and the chat listing query's type
+  was spelled in a way that newer SQLAlchemy releases reject. No behaviour change.
+
 ## [0.9.1] - 2026-12-05
 
 ### Fixed
