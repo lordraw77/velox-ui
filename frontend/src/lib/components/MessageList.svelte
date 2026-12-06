@@ -43,6 +43,8 @@
 
   let viewport: HTMLElement | undefined = $state();
   let viewportHeight = $state(0);
+  /** Width of the viewport's own scrollbar, so the rail sits beside it, not over it. */
+  let scrollbar = $state(0);
   let scrollTop = $state(0);
   let anchored = $state(true);
   /** Finger down on the list. Writing `scrollTop` mid-gesture kills iOS momentum. */
@@ -99,6 +101,7 @@
     let lastWidth = viewport.clientWidth;
     const observer = new ResizeObserver(() => {
       viewportHeight = viewport?.clientHeight ?? 0;
+      scrollbar = viewport ? viewport.offsetWidth - viewport.clientWidth : 0;
       const width = viewport?.clientWidth ?? lastWidth;
       if (width === lastWidth) return;
       // A width change invalidates every measured height — messages reflow, so
@@ -116,6 +119,7 @@
     });
     observer.observe(viewport);
     viewportHeight = viewport.clientHeight;
+    scrollbar = viewport.offsetWidth - viewport.clientWidth;
     return () => observer.disconnect();
   });
 
@@ -305,7 +309,7 @@
 </div>
 
 {#if questions.length > 1}
-  <nav class="rail" aria-label={app.t("chat.index")} data-testid="question-rail">
+  <nav class="rail" style:right="calc({scrollbar}px + 0.5rem)" aria-label={app.t("chat.index")} data-testid="question-rail">
     <button class="rail-btn" type="button" onclick={() => stepQuestion(-1)}
       aria-label={app.t("chat.prevQuestion")} title={app.t("chat.prevQuestion")}>
       <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 10l5-5 5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" /></svg>
@@ -344,7 +348,6 @@
 
   .rail {
     position: absolute;
-    right: 0.5rem;
     top: 50%;
     transform: translateY(-50%);
     z-index: 4;

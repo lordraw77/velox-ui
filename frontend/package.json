@@ -2,7 +2,7 @@
   "name": "velox-ui-frontend",
   "private": true,
   "type": "module",
-  "version": "0.9.2",
+  "version": "0.9.3",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

@@ -6,6 +6,13 @@ aspirational.
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-06
+
+### Fixed
+
+- The question rail no longer overlaps the conversation's scrollbar: it is offset by the
+  scrollbar's measured width.
+
 ## [0.9.2] - 2026-12-06
 
 ### Fixed
